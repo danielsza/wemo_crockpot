@@ -3,104 +3,85 @@ from __future__ import annotations
 
 import logging
 
-from pywemo.ouimeaux_device.crockpot import CrockPotMode
+import voluptuous as vol
 
 from homeassistant.components.select import SelectEntity
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_platform
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN, MODES, MODE_TO_VALUE
+from . import CrockpotConfigEntry
+from .const import (
+    ATTR_MODE,
+    ATTR_TIMER_MINUTES,
+    MAX_TIMER_MINUTES,
+    MIN_TIMER_MINUTES,
+    MODES,
+    SERVICE_SET_COOKING,
+)
+from .coordinator import CrockpotCoordinator
+from .entity import CrockpotEntity
 
 _LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: CrockpotConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up WeMo Crockpot select entities."""
-    data = hass.data[DOMAIN][entry.entry_id]
-    coordinator = data["coordinator"]
-    device = data["device"]
+    """Set up WeMo Crockpot select entities and entity services."""
+    coordinator = entry.runtime_data
+    async_add_entities([CrockpotModeSelect(coordinator)])
 
-    async_add_entities([CrockpotModeSelect(coordinator, device, entry)])
+    platform = entity_platform.async_get_current_platform()
+    platform.async_register_entity_service(
+        SERVICE_SET_COOKING,
+        {
+            vol.Required(ATTR_MODE): vol.In(list(MODES.values())),
+            vol.Optional(ATTR_TIMER_MINUTES, default=0): vol.All(
+                vol.Coerce(int),
+                vol.Range(min=MIN_TIMER_MINUTES, max=MAX_TIMER_MINUTES),
+            ),
+        },
+        "async_set_cooking",
+    )
 
 
-class CrockpotModeSelect(CoordinatorEntity, SelectEntity):
+class CrockpotModeSelect(CrockpotEntity, SelectEntity):
     """Select entity for Crockpot cooking mode."""
 
     _attr_name = "Mode"
     _attr_icon = "mdi:pot-steam"
-    _attr_has_entity_name = True
 
-    def __init__(self, coordinator, device, entry):
+    def __init__(self, coordinator: CrockpotCoordinator) -> None:
         """Initialize the select entity."""
-        super().__init__(coordinator)
-        self._device = device
-        self._entry = entry
-        self._attr_unique_id = f"{device.serial_number}_mode"
-        self._attr_device_info = {
-            "identifiers": {(DOMAIN, device.serial_number)},
-            "name": f"Crockpot",
-            "manufacturer": "Belkin",
-            "model": getattr(device, 'model_name', "Crockpot"),
-            "serial_number": device.serial_number,
-        }
+        super().__init__(coordinator, "mode")
         self._attr_options = list(MODES.values())
 
     @property
     def current_option(self) -> str | None:
-        """Return the current mode."""
-        # Try to get mode directly from device (pywemo CrockPot has a mode attribute)
-        mode_value = self.coordinator.data.get("mode")
+        """Return the current cooking mode."""
+        if self.coordinator.data is None:
+            return None
 
-        if mode_value is not None:
-            # mode is already a CrockPotMode enum value
-            mode_name = MODES.get(mode_value)
-            if mode_name:
-                _LOGGER.debug("Current mode from device.mode: %s (%d)", mode_name, mode_value)
-                return mode_name
+        mode_name = MODES.get(self.coordinator.data.mode)
+        if mode_name:
+            return mode_name
 
-        # Fallback: use mode_string if available
-        mode_string = self.coordinator.data.get("mode_string")
-        if mode_string:
-            _LOGGER.debug("Using mode_string: %s", mode_string)
-            # Map mode_string to our standard names
-            if mode_string in ["Turned Off", "Off"]:
-                return "Off"
+        mode_string = self.coordinator.data.mode_string
+        if mode_string in ("Turned Off", "Off"):
+            return "Off"
+        if mode_string in self._attr_options:
             return mode_string
 
-        _LOGGER.warning("No mode data available from coordinator")
+        _LOGGER.warning("Unrecognized mode value: %s", self.coordinator.data.mode)
         return None
 
     async def async_select_option(self, option: str) -> None:
         """Change the cooking mode."""
-        # Get the numeric value for this mode
-        mode_value = MODE_TO_VALUE.get(option)
+        await self.coordinator.async_set_mode(option)
 
-        if mode_value is None:
-            _LOGGER.error("Invalid mode: %s", option)
-            return
-
-        try:
-            # Convert to CrockPotMode enum
-            crockpot_mode = CrockPotMode(mode_value)
-            _LOGGER.info("Setting crockpot mode to '%s' (CrockPotMode: %s, value: %d)",
-                         option, crockpot_mode.name, mode_value)
-
-            # Use the pywemo CrockPot API - update_settings(mode, time)
-            # Keep the current cooking time (0 means no change to time)
-            await self.hass.async_add_executor_job(
-                self._device.update_settings, crockpot_mode, 0
-            )
-            _LOGGER.info("Successfully set mode to %s", crockpot_mode.name)
-
-            # Request immediate update to reflect the change
-            await self.coordinator.async_request_refresh()
-        except ValueError as err:
-            _LOGGER.error("Invalid CrockPotMode value %d for option %s: %s", mode_value, option, err)
-        except Exception as err:
-            _LOGGER.error("Failed to set mode to %s: %s", option, err)
+    async def async_set_cooking(self, mode: str, timer_minutes: int = 0) -> None:
+        """Atomically set both cooking mode and built-in timer."""
+        await self.coordinator.async_set_cooking(mode, timer_minutes)

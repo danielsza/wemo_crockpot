@@ -1,141 +1,125 @@
 """Sensor platform for WeMo Crockpot."""
 from __future__ import annotations
 
-from homeassistant.components.sensor import SensorEntity, SensorDeviceClass
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.const import UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN
+from . import CrockpotConfigEntry
+from .coordinator import CrockpotCoordinator
+from .entity import CrockpotEntity
 
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: CrockpotConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up WeMo Crockpot sensors."""
-    data = hass.data[DOMAIN][entry.entry_id]
-    coordinator = data["coordinator"]
-    device = data["device"]
-
+    coordinator = entry.runtime_data
     async_add_entities(
         [
-            CrockpotModeSensor(coordinator, device, entry),
-            CrockpotRemainingTimeSensor(coordinator, device, entry),
-            CrockpotRemainingTimeHoursSensor(coordinator, device, entry),
-            CrockpotRemainingTimeMinutesSensor(coordinator, device, entry),
-            CrockpotCookedTimeSensor(coordinator, device, entry),
+            CrockpotModeSensor(coordinator),
+            CrockpotRemainingTimeSensor(coordinator),
+            CrockpotRemainingTimeHoursSensor(coordinator),
+            CrockpotRemainingTimeMinutesSensor(coordinator),
+            CrockpotCookedTimeSensor(coordinator),
         ]
     )
 
 
-class CrockpotSensorBase(CoordinatorEntity, SensorEntity):
-    """Base class for Crockpot sensors."""
-
-    def __init__(self, coordinator, device, entry):
-        """Initialize the sensor."""
-        super().__init__(coordinator)
-        self._device = device
-        self._entry = entry
-        self._attr_device_info = {
-            "identifiers": {(DOMAIN, device.serial_number)},
-            "name": f"WeMo Crockpot",
-            "manufacturer": "Belkin",
-            "model": "Crockpot",
-        }
-
-
-class CrockpotModeSensor(CrockpotSensorBase):
+class CrockpotModeSensor(CrockpotEntity, SensorEntity):
     """Sensor for the current cooking mode."""
 
     _attr_name = "Mode Status"
     _attr_icon = "mdi:pot-steam"
 
-    def __init__(self, coordinator, device, entry):
+    def __init__(self, coordinator: CrockpotCoordinator) -> None:
         """Initialize the mode sensor."""
-        super().__init__(coordinator, device, entry)
-        self._attr_unique_id = f"{device.serial_number}_mode_status"
+        super().__init__(coordinator, "mode_status")
 
     @property
-    def native_value(self) -> str:
-        """Return the current mode."""
-        return self.coordinator.data.get("mode_string", "Unknown")
+    def native_value(self) -> str | None:
+        """Return the current mode string."""
+        if self.coordinator.data is None:
+            return None
+        return self.coordinator.data.mode_string
 
 
-class CrockpotRemainingTimeSensor(CrockpotSensorBase):
-    """Sensor for remaining cooking time."""
+class CrockpotRemainingTimeSensor(CrockpotEntity, SensorEntity):
+    """Sensor for total remaining cooking time."""
 
     _attr_name = "Remaining Time"
     _attr_icon = "mdi:timer-sand"
     _attr_device_class = SensorDeviceClass.DURATION
     _attr_native_unit_of_measurement = UnitOfTime.MINUTES
 
-    def __init__(self, coordinator, device, entry):
+    def __init__(self, coordinator: CrockpotCoordinator) -> None:
         """Initialize the remaining time sensor."""
-        super().__init__(coordinator, device, entry)
-        self._attr_unique_id = f"{device.serial_number}_remaining_time"
+        super().__init__(coordinator, "remaining_time")
 
     @property
-    def native_value(self) -> int:
+    def native_value(self) -> int | None:
         """Return the remaining time in minutes."""
-        return self.coordinator.data.get("remaining_time", 0)
+        if self.coordinator.data is None:
+            return None
+        return self.coordinator.data.remaining_time
 
 
-class CrockpotRemainingTimeHoursSensor(CrockpotSensorBase):
-    """Sensor for remaining cooking time hours portion."""
+class CrockpotRemainingTimeHoursSensor(CrockpotEntity, SensorEntity):
+    """Sensor for the hours portion of remaining cooking time."""
 
     _attr_name = "Remaining Time Hours"
     _attr_icon = "mdi:clock-time-four-outline"
     _attr_native_unit_of_measurement = UnitOfTime.HOURS
 
-    def __init__(self, coordinator, device, entry):
+    def __init__(self, coordinator: CrockpotCoordinator) -> None:
         """Initialize the remaining time hours sensor."""
-        super().__init__(coordinator, device, entry)
-        self._attr_unique_id = f"{device.serial_number}_remaining_time_hours"
+        super().__init__(coordinator, "remaining_time_hours")
 
     @property
-    def native_value(self) -> int:
+    def native_value(self) -> int | None:
         """Return the hours portion of remaining time."""
-        total_minutes = self.coordinator.data.get("remaining_time", 0)
-        return total_minutes // 60
+        if self.coordinator.data is None:
+            return None
+        return self.coordinator.data.remaining_time // 60
 
 
-class CrockpotRemainingTimeMinutesSensor(CrockpotSensorBase):
-    """Sensor for remaining cooking time minutes portion."""
+class CrockpotRemainingTimeMinutesSensor(CrockpotEntity, SensorEntity):
+    """Sensor for the minutes portion of remaining cooking time."""
 
     _attr_name = "Remaining Time Minutes"
     _attr_icon = "mdi:clock-outline"
     _attr_native_unit_of_measurement = UnitOfTime.MINUTES
 
-    def __init__(self, coordinator, device, entry):
+    def __init__(self, coordinator: CrockpotCoordinator) -> None:
         """Initialize the remaining time minutes sensor."""
-        super().__init__(coordinator, device, entry)
-        self._attr_unique_id = f"{device.serial_number}_remaining_time_minutes"
+        super().__init__(coordinator, "remaining_time_minutes")
 
     @property
-    def native_value(self) -> int:
+    def native_value(self) -> int | None:
         """Return the minutes portion of remaining time."""
-        total_minutes = self.coordinator.data.get("remaining_time", 0)
-        return total_minutes % 60
+        if self.coordinator.data is None:
+            return None
+        return self.coordinator.data.remaining_time % 60
 
 
-class CrockpotCookedTimeSensor(CrockpotSensorBase):
-    """Sensor for time already cooked."""
+class CrockpotCookedTimeSensor(CrockpotEntity, SensorEntity):
+    """Sensor for total time already cooked."""
 
     _attr_name = "Cooked Time"
     _attr_icon = "mdi:clock-check"
     _attr_device_class = SensorDeviceClass.DURATION
     _attr_native_unit_of_measurement = UnitOfTime.MINUTES
 
-    def __init__(self, coordinator, device, entry):
+    def __init__(self, coordinator: CrockpotCoordinator) -> None:
         """Initialize the cooked time sensor."""
-        super().__init__(coordinator, device, entry)
-        self._attr_unique_id = f"{device.serial_number}_cooked_time"
+        super().__init__(coordinator, "cooked_time")
 
     @property
-    def native_value(self) -> int:
+    def native_value(self) -> int | None:
         """Return the cooked time in minutes."""
-        return self.coordinator.data.get("cooked_time", 0)
+        if self.coordinator.data is None:
+            return None
+        return self.coordinator.data.cooked_time
