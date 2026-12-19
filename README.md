@@ -15,7 +15,7 @@ Local-only Home Assistant custom integration for the **Belkin WeMo Crock-Pot Sma
 
 ### HACS (Custom Repository)
 1. Open **HACS** → **Integrations** → menu (`⋮`) → **Custom repositories**.
-2. Add `https://github.com/danielsza/wemo_crockpot` with category **Integration**.
+2. Add `https://github.com/guptaadhip/wemo_crockpot` with category **Integration**.
 3. Install **WeMo Crockpot** and restart Home Assistant.
 
 ### Manual Installation
