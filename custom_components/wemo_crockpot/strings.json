@@ -1,0 +1,43 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up WeMo Crockpot",
+        "description": "Enter the local IP address or hostname of your WeMo Crockpot.",
+        "data": {
+          "host": "Host (IP address or hostname)"
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure WeMo Crockpot",
+        "description": "Update the local IP address or hostname of your WeMo Crockpot.",
+        "data": {
+          "host": "Host (IP address or hostname)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Failed to connect to the device",
+      "invalid_host": "Invalid IP address or hostname",
+      "not_crockpot": "Device is not a WeMo Crockpot",
+      "unknown": "Unexpected error occurred"
+    },
+    "abort": {
+      "already_configured": "Device is already configured",
+      "reconfigure_successful": "Host updated successfully",
+      "wrong_device": "The device at this address does not match the configured Crockpot"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "WeMo Crockpot Safety Options",
+        "description": "Configure optional safety limits for your Crockpot.",
+        "data": {
+          "max_timer_minutes": "Maximum timer duration (minutes)",
+          "require_timer_for_heat": "Require a non-zero timer before enabling Low or High mode"
+        }
+      }
+    }
+  }
+}

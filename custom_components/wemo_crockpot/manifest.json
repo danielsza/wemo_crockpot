@@ -1,0 +1,11 @@
+{
+  "domain": "wemo_crockpot",
+  "name": "WeMo Crockpot",
+  "codeowners": ["@danielsza"],
+  "config_flow": true,
+  "documentation": "https://github.com/danielsza/wemo_crockpot",
+  "issue_tracker": "https://github.com/danielsza/wemo_crockpot/issues",
+  "iot_class": "local_polling",
+  "requirements": ["pywemo>=1.4.0"],
+  "version": "1.2.0"
+}

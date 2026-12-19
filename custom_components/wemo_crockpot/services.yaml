@@ -1,0 +1,32 @@
+set_cooking:
+  name: Set cooking mode and timer
+  description: Atomically set the Crock-Pot cooking mode and built-in hardware timer in a single command.
+  target:
+    entity:
+      integration: wemo_crockpot
+      domain: select
+  fields:
+    mode:
+      name: Cooking Mode
+      description: Desired Crock-Pot mode.
+      required: true
+      example: "Low"
+      selector:
+        select:
+          options:
+            - "Off"
+            - "Warm"
+            - "Low"
+            - "High"
+    timer_minutes:
+      name: Timer (minutes)
+      description: Built-in timer duration in minutes (0–1440). Ignored when mode is Off.
+      required: false
+      default: 0
+      example: 480
+      selector:
+        number:
+          min: 0
+          max: 1440
+          unit_of_measurement: minutes
+          mode: box
